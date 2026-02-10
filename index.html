@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    /**
+    * SIPETA : Mobile Apllication
+    * AUTHOR: Gusti Hakim Thoriq Wicaksono
+    * ROLE: Main and APP Developer
+    * DATE: 2026
+    **/
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Sensor Tanah AI Hybrid</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <script src="js/opencv.js" async></script>
+
+    <style>
+        /* --- VARIABLES --- */
+        :root {
+            --ph-color: #00B4DB;
+            --Kelembapan-color: #2ecc71;
+            --Suhu-color: #f39c12;
+            --safe-top: env(safe-area-inset-top, 25px);
+            --safe-bottom: env(safe-area-inset-bottom, 20px);
+            --header-height: 100px;
+        }
+
+        /* --- THEMES --- */
+        /* --- Dark-Mode --- */
+        [data-theme="dark"] {
+            --primary-blue: #1B3C53;
+            --secondary-green: #1B3C53;
+            --background: #121212;
+            --surface: #1e1e1e;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --gauge-bg-track: #333;
+            --card-shadow: rgba(0, 0, 0, 0.5);
+            --nav-border: rgba(255, 255, 255, 0.1);
+            --header-bg-gradient-start: #233e50;
+            --header-bg-gradient-end: #1a2a35;
+            --header-motif-color: rgba(255, 255, 255, 0.05);
+            --scanner-bg: #000000;
+            --modal-bg: #2c2c2c;
+        }
+
+        /* --- Light-Mode --- */
+        [data-theme="light"] {
+            --primary-blue: #00B4DB;
+            --secondary-green: #0083B0;
+            --background: #F4F7FC;
+            --surface: #FFFFFF;
+            --text-primary: #212121;
+            --text-secondary: #757575;
+            --gauge-bg-track: #eef2f7;
+            --card-shadow: rgba(100, 100, 111, 0.15);
+            --nav-border: rgba(0, 0, 0, 0.05);
+            --header-bg-gradient-start: #00B4DB;
+            --header-bg-gradient-end: #0083B0;
+            --header-motif-color: rgba(0, 0, 0, 0.08);
+            --scanner-bg: #f0f2f5;
+            --modal-bg: #ffffff;
+        }
+
+        /* --- RESET --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            outline: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--background);
+            color: var(--text-primary);
+            overflow: hidden;
+            overscroll-behavior: none;
+            transition: background-color 0.3s ease;
+        }
+
+        .mobile-container {
+            width: 100%;
+            height: 100%;
+            background-color: var(--background);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding-bottom: var(--safe-bottom);
+        }
+
+        /* --- HEADER --- */
+        .header-main {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: var(--header-height);
+            background: linear-gradient(135deg, var(--header-bg-gradient-start), var(--header-bg-gradient-end));
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .header-main::before {
+            content: '';
+            position: absolute;
+            top: -50px;
+            left: -20px;
+            width: 150px;
+            height: 150px;
+            background-color: var(--header-motif-color);
+            border-radius: 50%;
+            filter: blur(20px);
+            z-index: 1;
+        }
+
+        .header-main::after {
+            content: '';
+            position: absolute;
+            bottom: -30px;
+            right: -40px;
+            width: 200px;
+            height: 200px;
+            background-color: var(--header-motif-color);
+            border-radius: 50%;
+            filter: blur(25px);
+            z-index: 1;
+        }
+
+        .top-bar {
+            position: relative;
+            z-index: 3;
+            padding: calc(var(--safe-top) + 5px) 25px 10px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            color: white;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .top-bar h1 {
+            font-weight: 800;
+            font-size: 1.3rem;
+            margin: 0 10px;
+            flex-grow: 1;
+            text-align: center;
+            color: white;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .camera-icon i, .theme-switcher i {
+            font-size: 1.4rem;
+            cursor: pointer;
+            padding: 5px;
+            transition: transform 0.2s;
+        }
+
+        .camera-icon i:active, .theme-switcher i:active {
+            transform: scale(0.9);
+        }
+
+        /* --- MAIN CONTENT & LAYOUT --- */
+        .main-content {
+            padding: calc(var(--header-height) + 20px) 25px 120px 25px;
+            flex-grow: 1;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            position: relative;
+            scrollbar-width: none;
+        }
+
+        .main-content::-webkit-scrollbar {
+            display: none;
+        }
+
+        .page {
+            display: none;
+            width: 100%;
+            animation: fadeIn 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- CARDS & WIDGETS --- */
+        .card {
+            background-color: var(--surface);
+            border-radius: 24px;
+            padding: 20px;
+            box-shadow: 0 10px 25px var(--card-shadow);
+            transition: background-color 0.3s, transform 0.1s;
+            border: 1px solid var(--nav-border);
+        }
+
+        .dash-card {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 160px;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dash-card:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 10px var(--card-shadow);
+        }
+
+        .dash-card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 70%);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .dash-card:active::after {
+            opacity: 1;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .dash-card .label {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-top: 10px;
+        }
+
+        /* --- RADIAL GAUGE & STATUS INDICATORS --- */
+        .gauge-container {
+            width: 90px;
+            height: 90px;
+            position: relative;
+            margin-top: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .gauge-svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .gauge-track, .gauge-value {
+            fill: none;
+            stroke-width: 12;
+            stroke-linecap: round;
+        }
+
+        .gauge-track {
+            stroke: var(--gauge-bg-track);
+        }
+
+        .gauge-value {
+            stroke-dasharray: 251;
+            stroke-dashoffset: 251;
+            transition: stroke-dashoffset 1.2s ease-out;
+        }
+
+        .gauge-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            z-index: 5;
+        }
+
+        .status-box {
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            justify-content: center;
+        }
+
+        .status-box.safe { background: rgba(46, 204, 113, 0.1); border-color: #2ecc71; }
+        .status-box.warn { background: rgba(243, 156, 18, 0.1); border-color: #f39c12; }
+        .status-box.danger { background: rgba(231, 76, 60, 0.1); border-color: #e74c3c; }
+
+        .status-icon-large {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            transition: 0.3s;
+        }
+
+        .status-text-large {
+            font-weight: 700;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        /* --- RECOMMENDATIONS --- */
+        .recommendation-card {
+            grid-column: 1 / -1;
+            margin-top: 10px;
+            text-align: left;
+            border-left: 5px solid var(--primary-blue);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .ai-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .ai-header .card-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .ai-header h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 0;
+        }
+
+        .btn-ai {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(118, 75, 162, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.2s;
+        }
+
+        .btn-ai:active { transform: scale(0.95); }
+        .btn-ai:disabled { opacity: 0.7; filter: grayscale(100%); }
+
+        .status-normal { border-left-color: #2ecc71; background: rgba(46, 204, 113, 0.05); }
+        .status-warning { border-left-color: #f39c12; background: rgba(243, 156, 18, 0.05); }
+        .status-danger { border-left-color: #e74c3c; background: rgba(231, 76, 60, 0.05); }
+
+        b, strong { font-weight: 700; color: var(--ph-color); }
+
+        .action-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .action-list li {
+            position: relative;
+            padding-left: 25px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            text-align: justify;
+        }
+
+        .action-list li::before {
+            content: '\f00c';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            left: 0;
+            top: 3px;
+            color: var(--primary-blue);
+        }
+
+        /* --- GRAPH CHARTS & STATS --- */
+        .chart-wrapper {
+            background: var(--surface);
+            border-radius: 24px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            border: 1px solid var(--nav-border);
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed var(--nav-border);
+        }
+
+        .chart-header h3 {
+            font-size: 1.1rem;
+            color: var(--text-primary);
+            margin: 0;
+        }
+
+        .live-badge {
+            background: rgba(231, 76, 60, 0.1);
+            color: #e74c3c;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .live-badge::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: #e74c3c;
+            border-radius: 50%;
+            animation: blink 1s infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+        .stats-container-modern {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card-m {
+            background: var(--surface);
+            padding: 15px 10px;
+            border-radius: 18px;
+            text-align: center;
+            box-shadow: 0 4px 15px var(--card-shadow);
+            border: 1px solid var(--nav-border);
+            transition: transform 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card-m:active { transform: scale(0.95); }
+
+        .stat-card-m::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--accent-color);
+        }
+
+        .stat-icon-m {
+            font-size: 1.2rem;
+            margin-bottom: 5px;
+            color: var(--accent-color);
+        }
+
+        .stat-label-m {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 2px;
+        }
+
+        .stat-value-m {
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+
+        .stat-sub-m {
+            font-size: 0.65rem;
+            color: #aaa;
+            margin-top: 5px;
+            display: block;
+        }
+
+        /* --- HISTORY & TABLES --- */
+        .history-wrapper {
+            background: var(--surface);
+            border-radius: 24px;
+            padding: 20px;
+            box-shadow: 0 5px 20px var(--card-shadow);
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .data-list-container {
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .data-list-container::-webkit-scrollbar {
+            width: 4px;
+        }
+        .data-list-container::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 10px;
+        }
+
+        .data-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px;
+            margin-bottom: 8px;
+            background: var(--background);
+            border-radius: 12px;
+            border-left: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .data-row:hover { transform: translateX(3px); }
+        .data-row.ph-low { border-left-color: #e74c3c; }
+        .data-row.ph-ok { border-left-color: #2ecc71; }
+
+        .row-time {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            display: flex;
+            flex-direction: column;
+            width: 60px;
+        }
+
+        .row-time span { font-size: 0.6rem; font-weight: 400; }
+
+        .row-vals {
+            display: flex;
+            gap: 15px;
+            text-align: center;
+            flex-grow: 1;
+            justify-content: flex-end;
+        }
+
+        .val-box {
+            display: flex;
+            flex-direction: column;
+        }
+        .val-box b { font-size: 0.9rem; color: var(--text-primary); }
+        .val-box small { font-size: 0.65rem; color: var(--text-secondary); }
+
+        .action-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn-act {
+            border: none;
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            transition: transform 0.2s;
+        }
+
+        .btn-act:active { transform: scale(0.95); }
+        .btn-save { background: linear-gradient(135deg, #00B4DB, #0083B0); box-shadow: 0 4px 10px rgba(0, 180, 219, 0.3); }
+        .btn-clear { background: linear-gradient(135deg, #e74c3c, #c0392b); box-shadow: 0 4px 10px rgba(231, 76, 60, 0.3); }
+
+        /* --- CAMERA & SCANNER --- */
+        .scanner-container {
+            background-color: var(--surface);
+            border-radius: 25px;
+            padding: 20px;
+            box-shadow: 0 10px 25px var(--card-shadow);
+            border: 1px solid var(--nav-border);
+            text-align: center;
+        }
+
+        .scanner-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background-color: var(--scanner-bg);
+            border-radius: 20px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+            border: 1px solid rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+
+        .scan-corner {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--primary-blue);
+            z-index: 5;
+            transition: all 0.3s ease;
+        }
+
+        .tl { top: 20px; left: 20px; border-right: none; border-bottom: none; border-radius: 10px 0 0 0; }
+        .tr { top: 20px; right: 20px; border-left: none; border-bottom: none; border-radius: 0 10px 0 0; }
+        .bl { bottom: 20px; left: 20px; border-right: none; border-top: none; border-radius: 0 0 0 10px; }
+        .br { bottom: 20px; right: 20px; border-left: none; border-top: none; border-radius: 0 0 10px 0; }
+
+        .scanner-wrapper.active .scan-corner {
+            border-color: #e74c3c;
+            width: 50px;
+            height: 50px;
+        }
+
+        #detect-canvas-output {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            border-radius: 20px;
+        }
+
+        .scanner-placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+            z-index: 2;
+            opacity: 0.7;
+        }
+
+        .scanner-placeholder i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .scanner-placeholder p {
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #e74c3c, transparent);
+            box-shadow: 0 0 15px #e74c3c;
+            top: 0;
+            left: 0;
+            animation: scanning 2s infinite ease-in-out;
+            display: none;
+            z-index: 10;
+        }
+        @keyframes scanning {
+            0% { top: 10%; opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { top: 90%; opacity: 0; }
+        }
+
+        .btn-camera-scan {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(135deg, var(--primary-blue), var(--secondary-green));
+            color: white;
+            font-size: 1rem;
+            font-weight: 700;
+            box-shadow: 0 8px 20px rgba(0, 180, 219, 0.4);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-camera-scan:active {
+            transform: scale(0.97);
+            box-shadow: 0 4px 10px rgba(0, 180, 219, 0.2);
+        }
+
+        /* --- AI RESPONSE BOX --- */
+        .ai-response-box {
+            background-color: var(--surface);
+            border-left: 6px solid #e74c3c;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 15px;
+            box-shadow: 0 4px 15px var(--card-shadow);
+            color: var(--text-primary);
+            position: relative;
+        }
+
+        .ai-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            color: #e74c3c;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--nav-border);
+            padding-bottom: 8px;
+        }
+
+        .ai-desc {
+            font-size: 1rem;
+            color: var(--text-primary);
+            margin-bottom: 15px;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+
+        .ai-solution-title {
+            font-weight: 700;
+            color: #2ecc71;
+            font-size: 1.1rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ai-list {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .ai-list li {
+            margin-bottom: 10px;
+            font-size: 1rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            list-style-type: none;
+            position: relative;
+            padding-left: 1.2em;
+        }
+
+        .ai-list li::before {
+            content: '\f058';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            left: 0;
+            top: 0;
+            color: #2ecc71;
+        }
+
+        .captured-img-thumb {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border: 2px solid #eee;
+            display: block;
+        }
+
+        .btn-save-card {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            margin-top: 15px;
+            background: linear-gradient(135deg, #11998e, #38ef7d);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            display: none;
+            box-shadow: 0 5px 15px rgba(56, 239, 125, 0.3);
+            font-family: 'Poppins';
+            font-size: 0.9rem;
+            transition: background 0.3s;
+        }
+
+        .btn-reset {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--nav-border);
+            background: var(--surface);
+            color: var(--text-secondary);
+            border-radius: 12px;
+            font-weight: 600;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        /* --- NAVIGATION --- */
+        .bottom-nav {
+            width: calc(100% - 50px);
+            max-width: 400px;
+            height: 75px;
+            background-color: var(--surface);
+            border-radius: 25px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2), 0 5px 15px rgba(0,0,0,0.1);
+            border: 1px solid var(--nav-border);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            position: fixed;
+            bottom: 45px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .nav-icon {
+            font-size: 1.4rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 12px;
+            border-radius: 50%;
+            width: 55px;
+            height: 55px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .nav-icon.active {
+            color: white;
+            background: var(--primary-blue);
+            transform: translateY(-15px) scale(1.1);
+            box-shadow: 0 10px 20px rgba(0, 180, 219, 0.4);
+            border: 2px solid var(--surface);
+        }
+
+        /* --- ABOUT PAGE --- */
+        .about-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding-top: 20px;
+        }
+
+        .about-photo {
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 25px;
+            border: 4px solid var(--primary-blue);
+            box-shadow: 0 0 20px rgba(0, 180, 219, 0.3);
+            animation: pulseLogo 3s infinite ease-in-out;
+        }
+
+        @keyframes pulseLogo {
+            0% { transform: scale(1); box-shadow: 0 0 20px rgba(0, 180, 219, 0.3); }
+            50% { transform: scale(1.05); box-shadow: 0 0 30px rgba(0, 180, 219, 0.6); }
+            100% { transform: scale(1); box-shadow: 0 0 20px rgba(0, 180, 219, 0.3); }
+        }
+
+        .about-text h2 {
+            font-size: 1.4rem;
+            color: var(--primary-blue);
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .about-text p {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            text-align: justify;
+            margin-bottom: 12px;
+            line-height: 1.6;
+        }
+
+        .advice-box {
+            background: rgba(0,0,0,0.05);
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            border-left: 4px solid var(--primary-blue);
+        }
+
+        .error-state {
+            text-align: center;
+            padding: 15px;
+            border: 1px dashed #e74c3c;
+            border-radius: 12px;
+            margin-top: 10px;
+            color: #e74c3c;
+        }
+
+        /* --- MODEL/MODAL POPUP --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-content {
+            background: var(--surface);
+            width: 85%;
+            max-width: 400px;
+            border-radius: 20px;
+            padding: 25px;
+            transform: translateY(20px);
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 1px solid var(--nav-border);
+            text-align: center;
+        }
+
+        .modal-overlay.show .modal-content {
+            transform: translateY(0);
+        }
+
+        .modal-icon {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: rgba(0, 180, 219, 0.1);
+            color: var(--primary-blue);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin: 0 auto 15px auto;
+        }
+
+        .modal-title {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+        }
+
+        .modal-desc {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .modal-close {
+            background: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            font-family: 'Poppins';
+        }
+
+        /* --- REFRESH LOADER --- */
+        #refresh-loader {
+            position: absolute;
+            top: -120px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 99;
+            transition: top 0.2s ease-out;
+        }
+
+        #refresh-icon {
+            font-size: 2rem;
+            color: var(--primary-blue);
+            margin-bottom: 5px;
+        }
+
+        .spinning {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div id="refresh-loader">
+    <i id="refresh-icon" class="fas fa-sync-alt"></i>
+    <span id="refresh-text">Memuat Data...</span>
+</div>
+
+<div class="modal-overlay" id="info-modal">
+    <div class="modal-content">
+        <div class="modal-icon" id="modal-icon"><i class="fas fa-info"></i></div>
+        <h3 class="modal-title" id="modal-title">Info</h3>
+        <p class="modal-desc" id="modal-desc">Detail informasi.</p>
+        <button class="modal-close" onclick="closeModal()">Tutup</button>
+    </div>
+</div>
+
+<div class="mobile-container" id="swipe-zone">
+
+    <div class="header-main">
+        <div class="top-bar">
+            <div class="camera-icon" id="camera-toggle"><i class="fas fa-camera"></i></div>
+            <h1 id="page-title">Menu Utama</h1>
+            <div class="theme-switcher" id="theme-toggle"><i class="fas fa-moon"></i></div>
+        </div>
+    </div>
+
+    <main class="main-content" id="scroll-container">
+
+        <section id="page-dashboard" class="page active" data-title="Menu Utama">
+            <div class="dashboard-grid">
+                <div class="card dash-card ph" onclick="openModal('ph')">
+                    <div class="gauge-container">
+                        <svg class="gauge-svg" viewBox="0 0 100 100">
+                            <circle class="gauge-track" cx="50" cy="50" r="40"></circle>
+                            <circle id="ph-gauge-value" class="gauge-value" cx="50" cy="50" r="40" stroke="var(--ph-color)"></circle>
+                        </svg>
+                        <div class="gauge-text" id="ph-text">--</div>
+                    </div>
+                    <div class="label">pH Tanah</div>
+                </div>
+                <div class="card dash-card Kelembapan" onclick="openModal('hum')">
+                    <div class="gauge-container">
+                        <svg class="gauge-svg" viewBox="0 0 100 100">
+                            <circle class="gauge-track" cx="50" cy="50" r="40"></circle>
+                            <circle id="Kelembapan-gauge-value" class="gauge-value" cx="50" cy="50" r="40" stroke="var(--Kelembapan-color)"></circle>
+                        </svg>
+                        <div class="gauge-text" id="Kelembapan-text">--%</div>
+                    </div>
+                    <div class="label">Kelembapan</div>
+                </div>
+                <div class="card dash-card Suhu" onclick="openModal('temp')">
+                    <div class="gauge-container">
+                        <svg class="gauge-svg" viewBox="0 0 100 100">
+                            <circle class="gauge-track" cx="50" cy="50" r="40"></circle>
+                            <circle id="Suhu-gauge-value" class="gauge-value" cx="50" cy="50" r="40" stroke="var(--Suhu-color)"></circle>
+                        </svg>
+                        <div class="gauge-text" id="Suhu-text">--°C</div>
+                    </div>
+                    <div class="label">Suhu</div>
+                </div>
+
+                <div class="card dash-card status-box" id="status-card" onclick="openModal('status')">
+                    <i id="status-icon" class="fas fa-seedling status-icon-large" style="color: #ccc;"></i>
+                    <div id="status-text" class="status-text-large" style="color: var(--text-secondary);">Menunggu Data dari Sensor</div>
+                    <div class="label">Kondisi Tanaman</div>
+                </div>
+
+                <div class="card recommendation-card" id="recommendation-card">
+                    <div class="ai-header">
+                        <div class="card-header"><i class="fas fa-robot" style="color: var(--primary-blue)"></i><h3>Asisten Pintar HME</h3></div>
+                        <button id="btn-ask-ai" class="btn-ai"><i class="fas fa-magic"></i> Tanya AI</button>
+                    </div>
+                    <div id="ai-content"><p style="color:var(--text-secondary); font-size:0.9rem;">Mengambil data sensor...</p></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-charts" class="page" data-title="Grafik & Data">
+            <div class="chart-wrapper">
+                <div class="chart-header">
+                    <h3><i class="fas fa-chart-area" style="color:var(--primary-blue)"></i> Monitoring</h3>
+                    <div class="live-badge">LIVE</div>
+                </div>
+                <div style="height: 250px; width: 100%;">
+                    <canvas id="sensorChart"></canvas>
+                </div>
+            </div>
+
+            <h3 style="margin: 0 0 10px 5px; font-size:1rem;">Rata-rata Data</h3>
+            <div class="stats-container-modern">
+                <div class="stat-card-m" style="--accent-color: var(--ph-color);">
+                    <i class="fas fa-vial stat-icon-m"></i>
+                    <div class="stat-label-m">pH Tanah</div>
+                    <div class="stat-value-m" id="stat-ph-mean">--</div>
+                    <small class="stat-sub-m" id="stat-ph-minmax">Menunggu Data..</small>
+                </div>
+                <div class="stat-card-m" style="--accent-color: var(--Kelembapan-color);">
+                    <i class="fas fa-tint stat-icon-m"></i>
+                    <div class="stat-label-m">Lembap</div>
+                    <div class="stat-value-m"><span id="stat-hum-mean">--</span><small>%</small></div>
+                    <small class="stat-sub-m" id="stat-hum-minmax">Menunggu Data..</small>
+                </div>
+                <div class="stat-card-m" style="--accent-color: var(--Suhu-color);">
+                    <i class="fas fa-thermometer-half stat-icon-m"></i>
+                    <div class="stat-label-m">Suhu</div>
+                    <div class="stat-value-m"><span id="stat-suhu-mean">--</span><small>°C</small></div>
+                    <small class="stat-sub-m" id="stat-suhu-minmax">Menunggu Data..</small>
+                </div>
+            </div>
+
+            <div class="history-wrapper">
+                <div class="history-header">
+                    <h3><i class="fas fa-history" style="color:var(--text-secondary)"></i> Riwayat Simpan</h3>
+                    <span style="font-size:0.8rem; color:var(--text-secondary)" id="data-count">0 Data</span>
+                </div>
+
+                <div class="data-list-container" id="table-wrapper">
+                    <div style="text-align:center; padding:30px; color:grey; opacity:0.7;">
+                        <i class="fas fa-box-open fa-2x"></i><br>Belum ada data disimpan
+                    </div>
+                </div>
+
+                <div class="action-grid">
+                    <button class="btn-act btn-save" id="save-data-btn">
+                        <i class="fas fa-save"></i> Simpan
+                    </button>
+                    <button class="btn-act btn-clear" id="clear-data-btn">
+                        <i class="fas fa-trash-alt"></i> Hapus
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-detect" class="page" data-title="Deteksi Penyakit">
+
+            <div id="scanner-ui-container" class="card detect-card scanner-container">
+                <h3>Deteksi Penyakit Tanaman</h3>
+
+                <div class="scanner-wrapper" id="scanner-box">
+                    <div class="scan-corner tl"></div>
+                    <div class="scan-corner tr"></div>
+                    <div class="scan-corner bl"></div>
+                    <div class="scan-corner br"></div>
+
+                    <div class="scan-line" id="scan-line"></div>
+                    <canvas id="detect-canvas-output"></canvas>
+
+                    <div class="scanner-placeholder" id="scanner-placeholder">
+                        <i class="fas fa-expand"></i>
+                        <p>Arahkan kamera ke tanaman & ambil foto</p>
+                    </div>
+                </div>
+
+                <button type="button" class="btn-camera-scan" id="detect-button">
+                    <i class="fas fa-camera"></i> Mulai Diagnosa
+                </button>
+            </div>
+
+            <div id="result-ui-container" style="display:none;">
+                <div id="detect-result" class="recommendation-card priority-low">
+                    <p>Menunggu input gambar...</p>
+                </div>
+
+                <button id="btn-save-card" class="btn-save-card">
+                    <i class="fas fa-share-alt"></i> Bagikan / Simpan ke Galeri
+                </button>
+
+                <button id="btn-reset-scan" class="btn-reset">
+                    <i class="fas fa-redo"></i> Scan Ulang
+                </button>
+            </div>
+        </section>
+
+        <section id="page-about" class="page" data-title="Tentang Kami">
+            <div class="card about-card">
+                <img src="logo-p2k.png" alt="Logo PPK" class="about-photo" onerror="this.src='https://via.placeholder.com/150'">
+                <div class="about-text">
+                    <h2>PPK Ormawa HME 2025</h2>
+                    <p><b>Program Penguatan Kapasitas Organisasi Kemahasiswaan (PPK Ormawa)</b> adalah dedikasi dan upaya HME untuk memberdayakan pertanian di <b>Kampung Tembesi Sidomulyo, Batam</b>.</p>
+                    <p>Alat ini memantau kondisi tanah secara <i>real-time</i> (IoT) dan dilengkapi teknologi <b>Hybrid AI Vision</b> untuk mendeteksi penyakit tanaman.</p>
+                    <p>Kami berharap inovasi ini dapat membantu petani meningkatkan produktivitas panen dengan keputusan yang berbasis data.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <nav class="bottom-nav">
+        <i class="fas fa-home nav-icon active" data-page="page-dashboard" data-title="Menu Utama"></i>
+        <i class="fas fa-chart-line nav-icon" data-page="page-charts" data-title="Grafik & Data"></i>
+        <i class="fas fa-leaf nav-icon" data-page="page-detect" data-title="Deteksi Penyakit"></i>
+        <i class="fas fa-info-circle nav-icon" data-page="page-about" data-title="Tentang Kami"></i>
+    </nav>
+</div>
+
+<script>
+    // GEMINI CONFIG
+    const GEMINI_API_KEY = "AIzaSyDqk3Hr0_aBE8jlUMFwnmVK06V37Kee9FU";
+    const AI_ENDPOINTS = [
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${GEMINI_API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`
+    ];
+
+    // BLYNK CONFIG
+    const BLYNK_TOKEN = "MdW2PlZxE7HsbWdbuc-nPvv9UNNYLdUK";
+
+    // HIVEMQ CONFIG
+    const MQTT_HOST = "54cdff05161c43fbb84118a33d3813c9.s1.eu.hivemq.cloud";
+    const MQTT_PORT = 8884;
+    const MQTT_CLIENT_ID = "WebClient_" + new Date().getTime();
+    const MQTT_USER = "Sensor";
+    const MQTT_PASS = "Mqtt12345";
+    const MQTT_TOPIC_ROOT = "p2kormawa/sensor/#";
+
+    let mqttClient;
+    let isMqttConnected = false;
+
+    // CAPACITOR PLUGINS
+    const { Share } = Capacitor.Plugins;
+    const { Filesystem } = Capacitor.Plugins;
+
+    // MODAL DATA
+    const modalInfo = {
+        'ph': {
+            title: "pH Tanah",
+            icon: "fa-vial",
+            color: "#00B4DB",
+            desc: "Derajat keasaman tanah. <br><b>Optimal: 6.0 - 7.0</b>.<br>Jika < 5.5: Beri kapur Dolomit.<br>Jika > 7.5: Beri Belerang/Sulfur."
+        },
+        'hum': {
+            title: "Kelembapan",
+            icon: "fa-tint",
+            color: "#2ecc71",
+            desc: "Kadar air dalam tanah.<br><b>Optimal: 50% - 80%</b>.<br>Jika < 40%: Lakukan penyiraman.<br>Jika > 85%: Kurangi siram, cek drainase."
+        },
+        'temp': {
+            title: "Suhu Tanah",
+            icon: "fa-thermometer-half",
+            color: "#f39c12",
+            desc: "Temperatur area akar.<br><b>Optimal: 20°C - 30°C</b>.<br>Jika terlalu panas, beri mulsa atau naungan."
+        },
+        'status': {
+            title: "Kondisi Umum",
+            icon: "fa-seedling",
+            color: "#9b59b6",
+            desc: "Kesimpulan kesehatan tanaman berdasarkan kombinasi data sensor saat ini."
+        }
+    };
+
+    // HELPER FUNCTIONS
+    function openModal(type) {
+        const modal = document.getElementById('info-modal');
+        const data = modalInfo[type];
+        if(!data) return;
+
+        document.getElementById('modal-title').innerText = data.title;
+        document.getElementById('modal-desc').innerHTML = data.desc;
+        const iconContainer = document.getElementById('modal-icon');
+        iconContainer.innerHTML = `<i class="fas ${data.icon}"></i>`;
+        iconContainer.style.color = data.color;
+        iconContainer.style.backgroundColor = data.color + '20';
+        modal.classList.add('show');
+    }
+
+    function closeModal() {
+        document.getElementById('info-modal').classList.remove('show');
+    }
+
+    document.getElementById('info-modal').addEventListener('click', function(e) {
+        if(e.target === this) closeModal();
+    });
+
+    // MAIN INITIALIZATION
+    document.addEventListener('DOMContentLoaded', function() {
+        let isAiResultActive = false;
+        let currentData = { ph: 0, kelembapan: 0, suhu: 0, timestamp: "" };
+        let savedData = JSON.parse(localStorage.getItem('savedSoilData')) || [];
+
+        const ctx = document.getElementById('sensorChart').getContext('2d');
+
+        // Chart Gradients
+        let gradPh = ctx.createLinearGradient(0, 0, 0, 400);
+        gradPh.addColorStop(0, 'rgba(0, 180, 219, 0.5)');
+        gradPh.addColorStop(1, 'rgba(0, 180, 219, 0.0)');
+
+        let gradHum = ctx.createLinearGradient(0, 0, 0, 400);
+        gradHum.addColorStop(0, 'rgba(46, 204, 113, 0.5)');
+        gradHum.addColorStop(1, 'rgba(46, 204, 113, 0.0)');
+
+        // Chart Config
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'pH',
+                        borderColor: '#00B4DB',
+                        backgroundColor: gradPh,
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        pointHoverRadius: 6,
+                        fill: true,
+                        tension: 0.4,
+                        data: [],
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'Kelembapan',
+                        borderColor: '#2ecc71',
+                        backgroundColor: gradHum,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        fill: true,
+                        tension: 0.4,
+                        data: [],
+                        yAxisID: 'y1'
+                    },
+                    {
+                        label: 'Suhu',
+                        borderColor: '#f39c12',
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        pointRadius: 0,
+                        tension: 0.4,
+                        data: [],
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: { legend: { labels: { usePointStyle: true, boxWidth: 8 } } },
+                scales: {
+                    x: { display: false },
+                    y: { position: 'left', min: 0, max: 14, grid: { display: false } },
+                    y1: { position: 'right', min: 0, max: 100, grid: { color: 'rgba(0,0,0,0.05)' } }
+                }
+            }
+        });
+
+        function setGaugeValue(id, val, max) {
+            const circle = document.getElementById(id);
+            const offset = 251 - ((val/max) * 251);
+            circle.style.strokeDashoffset = offset < 0 ? 0 : offset;
+        }
+
+        function updateAllDisplays() {
+            if(!currentData.ph && currentData.ph !== 0) return;
+
+            document.getElementById('ph-text').innerText = currentData.ph.toFixed(1);
+            document.getElementById('Kelembapan-text').innerText = currentData.kelembapan.toFixed(0) + "%";
+            document.getElementById('Suhu-text').innerText = currentData.suhu.toFixed(1) + "°C";
+
+            setGaugeValue('ph-gauge-value', currentData.ph, 14);
+            setGaugeValue('Kelembapan-gauge-value', currentData.kelembapan, 100);
+            setGaugeValue('Suhu-gauge-value', currentData.suhu, 50);
+
+            showOfflineAdvice(currentData.ph, currentData.kelembapan, currentData.suhu);
+            updateGlobalStatus(currentData.ph, currentData.kelembapan, currentData.suhu);
+
+            const lastLabel = chart.data.labels[chart.data.labels.length - 1];
+            if (lastLabel !== currentData.timestamp) {
+                chart.data.labels.push(currentData.timestamp);
+                chart.data.datasets[0].data.push(currentData.ph);
+                chart.data.datasets[1].data.push(currentData.kelembapan);
+                chart.data.datasets[2].data.push(currentData.suhu);
+
+                if(chart.data.labels.length > 10) {
+                    chart.data.labels.shift();
+                    chart.data.datasets.forEach(d => d.data.shift());
+                }
+                chart.update('none');
+            }
+        }
+
+        //MQTT COMMUNICATION
+        function connectMQTT() {
+            console.log("Connecting to MQTT HiveMQ...");
+            mqttClient = new Paho.MQTT.Client(MQTT_HOST, MQTT_PORT, "/mqtt", MQTT_CLIENT_ID);
+
+            mqttClient.onConnectionLost = (responseObject) => {
+                console.log("MQTT Lost: " + responseObject.errorMessage);
+                setTimeout(connectMQTT, 5000);
+            };
+
+            mqttClient.onMessageArrived = (message) => {
+                const topic = message.destinationName;
+                const payload = message.payloadString;
+                let val = parseFloat(payload);
+                if(isNaN(val)) return;
+
+                if (topic.includes("ph")) currentData.ph = val;
+                else if (topic.includes("kelembaban")) currentData.kelembapan = val;
+                else if (topic.includes("suhu")) currentData.suhu = val;
+
+                currentData.timestamp = new Date().toLocaleTimeString();
+                updateAllDisplays();
+            };
+
+            const options = {
+                useSSL: true,
+                userName: MQTT_USER,
+                password: MQTT_PASS,
+                onSuccess: () => {
+                    console.log("MQTT Connected!");
+                    mqttClient.subscribe(MQTT_TOPIC_ROOT);
+                },
+                onFailure: (e) => {
+                    console.log("MQTT Fail", e);
+                    setTimeout(connectMQTT, 5000);
+                }
+            };
+            mqttClient.connect(options);
+        }
+
+        //BLYNK COMMUNICATION
+        async function updateBlynk() {
+            try {
+                const [p, h, t] = await Promise.all([
+                    fetch(`https://sgp1.blynk.cloud/external/api/get?token=${BLYNK_TOKEN}&v0`).then(r=>r.json()),
+                    fetch(`https://sgp1.blynk.cloud/external/api/get?token=${BLYNK_TOKEN}&v1`).then(r=>r.json()),
+                    fetch(`https://sgp1.blynk.cloud/external/api/get?token=${BLYNK_TOKEN}&v2`).then(r=>r.json())
+                ]);
+
+                currentData.ph = parseFloat(p);
+                currentData.kelembapan = parseFloat(h);
+                currentData.suhu = parseFloat(t);
+                currentData.timestamp = new Date().toLocaleTimeString();
+
+                if(!isNaN(currentData.ph)) {
+                    updateAllDisplays();
+                }
+            } catch(e) {
+                // Error
+            }
+        }
+
+        function renderLog() {
+            const wrap = document.getElementById('table-wrapper');
+            const countLabel = document.getElementById('data-count');
+            countLabel.innerText = savedData.length + " Data";
+
+            if(savedData.length === 0) {
+                wrap.innerHTML = `
+                    <div style="text-align:center; padding:40px 20px; color:var(--text-secondary); opacity:0.6;">
+                        <i class="fas fa-clipboard-list fa-3x" style="margin-bottom:10px;"></i><br>
+                        Belum ada data tersimpan.
+                    </div>`;
+                ['stat-ph', 'stat-hum', 'stat-suhu'].forEach(id => {
+                    document.getElementById(id+'-mean').innerText = "--";
+                    document.getElementById(id+'-minmax').innerText = "- / -";
+                });
+                return;
+            }
+
+            let html = '';
+            [...savedData].reverse().forEach(d => {
+                let statusClass = (d.ph < 5.5 || d.ph > 7.5) ? 'ph-low' : 'ph-ok';
+                html += `
+                <div class="data-row ${statusClass}">
+                    <div class="row-time">${d.timestamp}<span>WIB</span></div>
+                    <div class="row-vals">
+                        <div class="val-box" style="color:var(--ph-color)"><b>${d.ph}</b><small>pH</small></div>
+                        <div class="val-box" style="color:var(--Kelembapan-color)"><b>${d.kelembapan}%</b><small>Hum</small></div>
+                        <div class="val-box" style="color:var(--Suhu-color)"><b>${d.suhu}°</b><small>Temp</small></div>
+                    </div>
+                </div>`;
+            });
+            wrap.innerHTML = html;
+
+            const calc = (k, id) => {
+                const v = savedData.map(d => d[k]);
+                if(v.length > 0){
+                    let avg = (v.reduce((a,b)=>a+b,0)/v.length).toFixed(1);
+                    let min = Math.min(...v).toFixed(1);
+                    let max = Math.max(...v).toFixed(1);
+                    document.getElementById(id+'-mean').innerText = avg;
+                    document.getElementById(id+'-minmax').innerText = `Min: ${min} | Max: ${max}`;
+                }
+            };
+            calc('ph','stat-ph');
+            calc('kelembapan','stat-hum');
+            calc('suhu','stat-suhu');
+        }
+
+        document.getElementById('save-data-btn').addEventListener('click', ()=>{
+            if(currentData.ph){
+                if(savedData.length >= 50) savedData.shift();
+                savedData.push({...currentData});
+                localStorage.setItem('savedSoilData', JSON.stringify(savedData));
+                renderLog();
+                alert("Data berhasil disimpan ke memori lokal.");
+            } else {
+                alert("Tunggu data muncul dulu.");
+            }
+        });
+
+        document.getElementById('clear-data-btn').addEventListener('click', ()=>{
+            if(confirm("Hapus semua riwayat data?")) {
+                savedData=[];
+                localStorage.removeItem('savedSoilData');
+                renderLog();
+            }
+        });
+
+        // Initialize Data Streams
+        connectMQTT();
+        setInterval(updateBlynk, 5000);
+        updateBlynk();
+        renderLog();
+
+        // AI LOGIC
+        function formatAIText(text) {
+            text = text.replace(/\\(.?)\\*/g, '<b>$1</b>');
+            text = text.replace(/^\* /gm, '• ');
+            return text;
+        }
+
+        async function tryConnectToAI(payload) {
+            for (let i = 0; i < AI_ENDPOINTS.length; i++) {
+                try {
+                    const response = await fetch(AI_ENDPOINTS[i], {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (data.candidates && data.candidates.length > 0) return data.candidates[0].content.parts[0].text;
+                    }
+                } catch (err) { }
+            }
+            throw new Error("Semua jalur sedang sibuk.");
+        }
+
+        function showOfflineAdvice(ph, hum, temp) {
+            if(isAiResultActive) return;
+            const card = document.getElementById('recommendation-card');
+            const content = document.getElementById('ai-content');
+            let actions = [], severity = "normal";
+
+            if (ph < 5.5) {
+                actions.push("Tingkat keasaman tanah rendah (<b>Masam</b>). Disarankan menaburkan kapur pertanian (Dolomit).");
+                severity = "warning";
+            } else if (ph > 7.5) {
+                actions.push("Tanah bersifat <b>Basa</b>. Berikan pupuk organik matang atau belerang.");
+                severity = "warning";
+            }
+
+            if (hum < 30) {
+                actions.push("Kelembapan tanah sangat rendah (<b>Kering</b>). Tanaman berisiko layu. Segera lakukan penyiraman bertahap.");
+                severity = "danger";
+            } else if (hum > 80) {
+                actions.push("Kondisi tanah <b>Jenuh Air</b>. Hentikan penyiraman dan cek saluran air.");
+                severity = "warning";
+            }
+
+            if (temp > 34) {
+                actions.push("Suhu area tanam <b>Cukup Panas</b>. Pasang naungan jika memungkinkan.");
+                if(severity !== "danger") severity = "warning";
+            }
+
+            if (actions.length === 0) {
+                actions.push("Kondisi tanah terpantau <b>Sangat Optimal</b>. Lanjutkan perawatan rutin.");
+                severity = "normal";
+            }
+
+            card.className = `card recommendation-card status-${severity}`;
+            let html = `<ul class="action-list">`;
+            actions.forEach(act => html += `<li>${act}</li>`);
+            html += `</ul>`;
+            content.innerHTML = html;
+        }
+
+        function updateGlobalStatus(ph, hum, temp) {
+            const card = document.getElementById('status-card');
+            const icon = document.getElementById('status-icon');
+            const text = document.getElementById('status-text');
+
+            card.classList.remove('safe', 'warn', 'danger');
+            let issue = "Kondisi Prima", colorClass = "safe", iconClass = "fa-check-circle", iconColor = "#2ecc71";
+
+            if (ph < 5.5 || ph > 7.5 || hum < 30 || hum > 85 || temp > 35) {
+                if (hum < 20 || ph < 4) {
+                    issue = "Bahaya: Kritis";
+                    colorClass = "danger";
+                    iconClass = "fa-exclamation-triangle";
+                    iconColor = "#e74c3c";
+                } else {
+                    issue = "Perlu Perhatian";
+                    colorClass = "warn";
+                    iconClass = "fa-exclamation-circle";
+                    iconColor = "#f39c12";
+                }
+            } else {
+                iconClass = "fa-seedling";
+            }
+
+            card.classList.add(colorClass);
+            icon.className = `fas ${iconClass} status-icon-large`;
+            icon.style.color = iconColor;
+            text.innerText = issue;
+            text.style.color = iconColor;
+        }
+
+        async function askGeminiAI(ph, hum, temp) {
+            const btn = document.getElementById('btn-ask-ai');
+            const content = document.getElementById('ai-content');
+            const card = document.getElementById('recommendation-card');
+
+            isAiResultActive = true;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-sync fa-spin"></i> Menganalisis...';
+
+            const prompt = `Ahli Agronomi: Analisis data pH ${ph}, Lembap ${hum}%, Suhu ${temp}°C. Output: 1 kalimat diagnosa & 3 solusi teknis (HTML list). Gaya: Tegas, Tanpa Basa-basi. Jangan pakai simbol markdown. Usahakan mudah untuk dipahami oleh para petani`;
+
+            try {
+                let aiText = await tryConnectToAI({ contents: [{ parts: [{ text: prompt }] }] });
+                aiText = formatAIText(aiText);
+                let statusClass = "status-normal";
+
+                if(aiText.match(/bahaya|kritis|segera/i) || hum < 30) statusClass = "status-danger";
+                else if(aiText.match(/waspada|perhatian/i)) statusClass = "status-warning";
+
+                card.className = `card recommendation-card ${statusClass}`;
+                content.innerHTML = `<div class="action-list">${aiText}</div><div style="text-align:right;font-size:0.6rem;color:grey;"><i>Analisis Pakar AI</i></div>`;
+            } catch (err) {
+                card.className = "card recommendation-card status-danger";
+                content.innerHTML = `<div class="error-state">Gagal koneksi AI.<br><button onclick="location.reload()" style="margin-top:5px;border:none;background:transparent;color:red;text-decoration:underline;">Refresh</button></div>`;
+                isAiResultActive = false;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-magic"></i> Tanya AI';
+            }
+        }
+
+        document.getElementById('btn-ask-ai').addEventListener('click', () => {
+            if(currentData.ph) askGeminiAI(currentData.ph, currentData.kelembapan, currentData.suhu);
+            else alert("Menunggu data dari Sensor.");
+        });
+
+        // UX INTERACTIONS
+        document.getElementById('theme-toggle').addEventListener('click', ()=>{
+            const n = document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+            document.documentElement.setAttribute('data-theme', n);
+        });
+
+        let startX=0, startY=0, currentIndex=0;
+        const swipeZone = document.body;
+        const navIcons = document.querySelectorAll('.nav-icon');
+        const pageTitle = document.getElementById('page-title');
+        const pages = Array.from(document.querySelectorAll('.page'));
+
+        function updateNav(index) {
+            if(index < 0 || index >= pages.length) return;
+            pages.forEach(p => p.classList.remove('active'));
+            navIcons.forEach(i => i.classList.remove('active'));
+            pages[index].classList.add('active');
+            navIcons[index].classList.add('active');
+
+            const titleMap = ["Menu Utama", "Grafik & Data", "Deteksi Penyakit", "Tentang Kami"];
+            pageTitle.innerText = titleMap[index];
+            currentIndex = index;
+            document.getElementById('scroll-container').scrollTo(0, 0);
+        }
+
+        navIcons.forEach((icon, i) => icon.addEventListener('click', () => updateNav(i)));
+        document.getElementById('camera-toggle').addEventListener('click', () => updateNav(2));
+
+        const loader = document.getElementById('refresh-loader');
+
+        swipeZone.addEventListener('touchstart', e => {
+            if (e.target.closest('button') || e.target.tagName === 'CANVAS') { startX = null; return; }
+            startX = e.touches[0].clientX;
+            if (document.getElementById('scroll-container').scrollTop === 0) startY = e.touches[0].clientY;
+        }, {passive: true});
+
+        swipeZone.addEventListener('touchmove', e => {
+            if (startX === null) return;
+            const y = e.touches[0].clientY;
+            if (document.getElementById('scroll-container').scrollTop === 0 && y > startY + 20) {
+                let pull = Math.min((y - startY) / 2.5, 180);
+                loader.style.top = (-120 + pull) + 'px';
+                document.getElementById('refresh-icon').style.transform = `rotate(${pull * 3}deg)`;
+            }
+        }, {passive: true});
+
+        swipeZone.addEventListener('touchend', e => {
+            if (startX === null) return;
+            const y = e.changedTouches[0].clientY;
+            const x = e.changedTouches[0].clientX;
+
+            if (document.getElementById('scroll-container').scrollTop === 0 && y > startY + 140) {
+                loader.style.top = '110px';
+                document.getElementById('refresh-icon').classList.add('spinning');
+                setTimeout(() => location.reload(), 800);
+            } else {
+                loader.style.top = '-120px';
+                document.getElementById('refresh-icon').classList.remove('spinning');
+            }
+
+            if (Math.abs(x - startX) > 80 && Math.abs(y - startY) < 100) {
+                if (x < startX) {
+                    if (currentIndex < navIcons.length - 1) updateNav(currentIndex + 1);
+                } else {
+                    if (currentIndex > 0) updateNav(currentIndex - 1);
+                }
+            }
+            startX = null; startY = null;
+        }, {passive: true});
+
+        // OPENCV & CAMERA
+        let cvReady=false;
+        if (typeof cv !== 'undefined') { cvReady = true; }
+        else {
+            const checkCv = setInterval(()=>{
+                if(typeof cv !== 'undefined'){cvReady=true; clearInterval(checkCv);}
+            }, 1000);
+        }
+
+        function toggleScannerView(showScanner) {
+            const scannerUI = document.getElementById('scanner-ui-container');
+            const resultUI = document.getElementById('result-ui-container');
+            const btnSave = document.getElementById('btn-save-card');
+
+            if(showScanner) {
+                scannerUI.style.display = 'block';
+                resultUI.style.display = 'none';
+                btnSave.style.display = 'none';
+                document.getElementById('detect-result').innerHTML = '<p>Menunggu input gambar...</p>';
+            } else {
+                scannerUI.style.display = 'none';
+                resultUI.style.display = 'block';
+            }
+        }
+
+        async function shareOrSaveImage(base64Data, fileName) {
+            try {
+                if (window.Capacitor && window.Capacitor.isNativePlatform()) {
+                    const savedFile = await Filesystem.writeFile({
+                        path: fileName,
+                        data: base64Data,
+                        directory: 'CACHE'
+                    });
+
+                    await Share.share({
+                        title: 'Hasil Diagnosa Tanaman',
+                        url: savedFile.uri,
+                        dialogTitle: 'Simpan atau Bagikan Gambar'
+                    });
+                } else {
+                    var link = document.createElement('a');
+                    link.href = "data:image/png;base64," + base64Data;
+                    link.download = fileName;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }
+            } catch (error) {
+                console.error("Error sharing:", error);
+                alert("Gagal membagikan gambar: " + error.message);
+            }
+        }
+
+        document.getElementById('btn-save-card').addEventListener('click', async function() {
+            const btn = this;
+            const resultBox = document.querySelector('.ai-response-box');
+
+            if (!resultBox) {
+                alert("Belum ada diagnosa!"); return;
+            }
+
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
+            btn.disabled = true;
+
+            try {
+                const canvas = await html2canvas(resultBox, {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: true,
+                    backgroundColor: null,
+                    scrollY: -window.scrollY,
+                    windowHeight: resultBox.scrollHeight + 50
+                });
+
+                const fullBase64 = canvas.toDataURL("image/png");
+                const cleanBase64 = fullBase64.split(',')[1];
+                const fileName = `Diagnosa_${Date.now()}.png`;
+
+                const overlay = document.createElement('div');
+                overlay.id = 'save-overlay';
+
+                Object.assign(overlay.style, {
+                    position: 'fixed', top: '0', left: '0', width: '100%', height: '100%',
+                    backgroundColor: 'rgba(0,0,0,0.95)', zIndex: '10000',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center',
+                    justifyContent: 'flex-start', overflowY: 'auto', padding: '20px 0',
+                    backdropFilter: 'blur(5px)'
+                });
+
+                overlay.innerHTML = `
+                    <div style="background:white; padding:20px; border-radius:15px; width:90%; max-width:380px; text-align:center; margin: 20px auto; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+                        <h3 style="margin:0 0 5px 0; color:#333; font-size:1.2rem;">Preview Gambar</h3>
+                        <p style="font-size:0.8rem; color:#666; margin-bottom:15px;">Gambar siap disimpan atau dibagikan</p>
+                        <img src="${fullBase64}" style="width:100%; height:auto; border:2px solid #eee; border-radius:10px; margin-bottom:15px; display:block;" alt="Hasil Diagnosa">
+                        <button id="btn-action-share" style="width:100%; padding:14px; background:linear-gradient(135deg, #27ae60, #2ecc71); color:white; border:none; border-radius:50px; font-weight:bold; font-size:0.95rem; margin-bottom:10px; cursor:pointer; box-shadow:0 5px 15px rgba(39, 174, 96, 0.3); display:flex; align-items:center; justify-content:center; gap:8px;">
+                           <i class="fas fa-share-alt"></i> Pilih Lokasi Simpan / Share
+                        </button>
+                        <button onclick="document.body.removeChild(document.getElementById('save-overlay')); document.body.style.overflow = '';" style="width:100%; padding:14px; background:#f0f2f5; color:#555; border:none; border-radius:50px; font-weight:bold; cursor:pointer; font-size:0.95rem;">
+                            Batal
+                        </button>
+                    </div>`;
+
+                document.body.appendChild(overlay);
+                document.body.style.overflow = 'hidden';
+
+                document.getElementById('btn-action-share').onclick = function() {
+                    shareOrSaveImage(cleanBase64, fileName);
+                };
+
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+
+            } catch (err) {
+                console.error(err);
+                alert("Gagal: " + err.message);
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById('btn-reset-scan').addEventListener('click', () => {
+            toggleScannerView(true);
+        });
+
+        async function analyzeImageWithGemini(base64Image, visualSpots) {
+            const resBox = document.getElementById('detect-result');
+            const cleanBase64 = base64Image.split(',')[1];
+
+            resBox.innerHTML = `<div class="advice-box" style="padding:20px; text-align:center;"><i class="fas fa-circle-notch fa-spin" style="font-size:2rem; color:var(--primary-blue);"></i><p style="margin-top:10px; font-weight:600;">Sedang Menganalisis...</p></div>`;
+
+            const prompt = `Peran: Ahli Patologi Tumbuhan. TUGAS: 1. Apakah ini DAUN/BAGIAN TANAMAN? 2. Jika BUKAN, output HANYA: "INVALID_IMAGE". 3. Jika YA, diagnosa kesehatannya. Jika SEHAT: Output HTML div class "advice-box" border green, icon check, teks TANAMAN SEHAT. Jika SAKIT: Output HTML h3 Nama Penyakit, p Penjelasan, ul Cara Obati. Output format HTML saja.`;
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inline_data: { mime_type: "image/jpeg", data: cleanBase64 } }
+                    ]
+                }]
+            };
+
+            try {
+                let aiText = await tryConnectToAI(payload);
+                aiText = aiText.replace(/html/g, '').replace(/```/g, '').replace(/\\/g, '');
+
+                if (aiText.includes("INVALID_IMAGE")) {
+                    resBox.innerHTML = `<div class="advice-box" style="border-left-color:#7f8c8d; text-align:center;"><i class="fas fa-exclamation-circle" style="font-size:2rem; color:#7f8c8d; margin-bottom:10px;"></i><br><strong style="color:#2c3e50">OBJEK TIDAK DIKENALI</strong><br>Gambar ini sepertinya bukan tanaman.</div>`;
+                    document.getElementById('btn-save-card').style.display = 'none';
+                } else {
+                    resBox.innerHTML = `
+                    <div class="ai-response-box">
+                        <img src="${base64Image}" class="captured-img-thumb" alt="Foto Daun">
+                        ${aiText}
+                        <div style="margin-top:10px; text-align:right; font-size:0.7rem; color:#999;">Diagnosa by AI - PPK Ormawa HME</div>
+                    </div>`;
+                    document.getElementById('btn-save-card').style.display = 'block';
+                }
+            } catch (e) {
+                resBox.innerHTML = `<div class="error-state">Gagal koneksi internet AI.</div>`;
+            }
+        }
+
+        document.getElementById('detect-button').addEventListener('click', async ()=>{
+            if(!cvReady) { alert("OpenCV sedang memuat gambar anda... Mohon tunggu sebentar."); return; }
+            try {
+                let imgUri;
+                if(typeof Capacitor !== 'undefined' && Capacitor.Plugins && Capacitor.Plugins.Camera) {
+                    const Cam = Capacitor.Plugins.Camera;
+                    const perm = await Cam.checkPermissions();
+                    if(perm.camera!=='granted') await Cam.requestPermissions();
+                    const img = await Cam.getPhoto({ quality:50, width:640, resultType:'uri' });
+                    imgUri = img.webPath;
+                } else {
+                    const input = document.createElement('input');
+                    input.type = 'file'; input.accept = 'image/*';
+                    input.onchange = (e) => {
+                        const file = e.target.files[0];
+                        const reader = new FileReader();
+                        reader.onload = (ev) => processImage(ev.target.result);
+                        reader.readAsDataURL(file);
+                    };
+                    input.click();
+                    return;
+                }
+
+                if(imgUri) processImage(imgUri);
+
+            } catch(e){
+                console.error("Camera Error:", e);
+                alert("Anda membatalkan proses untuk mengambil foto.");
+                toggleScannerView(true);
+            }
+        });
+
+        function processImage(imgSrc) {
+            toggleScannerView(false);
+            const image = new Image();
+            image.crossOrigin="anonymous";
+            image.src=imgSrc;
+
+            image.onload = async () => {
+                const cvs = document.getElementById('detect-canvas-output');
+                cvs.width = image.width;
+                cvs.height = image.height;
+                const ctx = cvs.getContext('2d');
+                ctx.drawImage(image, 0, 0, cvs.width, cvs.height);
+
+                const cleanBase64 = cvs.toDataURL('image/jpeg', 0.8);
+
+                let src = cv.imread(cvs);
+                let hsv = new cv.Mat();
+                let ksize = new cv.Size(5, 5);
+
+                cv.GaussianBlur(src, src, ksize, 0, 0, cv.BORDER_DEFAULT);
+                cv.cvtColor(src, hsv, cv.COLOR_RGBA2RGB);
+                cv.cvtColor(hsv, hsv, cv.COLOR_RGB2HSV);
+
+                let yLow = new cv.Mat(hsv.rows, hsv.cols, hsv.type(), [20, 50, 50, 0]);
+                let yHigh = new cv.Mat(hsv.rows, hsv.cols, hsv.type(), [40, 255, 255, 255]);
+                let maskY = new cv.Mat();
+
+                cv.inRange(hsv, yLow, yHigh, maskY);
+                let cnts = new cv.MatVector();
+                let hier = new cv.Mat();
+                cv.findContours(maskY, cnts, hier, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+
+                let visualSpots = 0;
+                for(let i = 0; i < cnts.size(); i++) {
+                    let area = cv.contourArea(cnts.get(i));
+                    if(area > 1000) { visualSpots++; }
+                }
+
+                await analyzeImageWithGemini(cleanBase64, visualSpots);
+
+                // Cleanup OpenCV objects
+                src.delete(); hsv.delete(); yLow.delete();
+                yHigh.delete(); maskY.delete(); cnts.delete();
+                hier.delete(); ksize.delete();
+            };
+        }
+    });
+</script>
+</body>
+</html>
