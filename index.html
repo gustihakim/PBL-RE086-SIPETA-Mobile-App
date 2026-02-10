@@ -4,7 +4,7 @@
     /**
     * SIPETA : Mobile Apllication
     * AUTHOR: Gusti Hakim Thoriq Wicaksono
-    * ROLE: Main and APP Developer
+    * ROLE: Main and APP Programmer
     * DATE: 2026
     **/
     <meta charset="UTF-8">
@@ -1237,7 +1237,7 @@
 
 <script>
     // GEMINI CONFIG
-    const GEMINI_API_KEY = "AIzaSyDqk3Hr0_aBE8jlUMFwnmVK06V37Kee9FU";
+    const GEMINI_API_KEY = "GEMINI_API_KEY";
     const AI_ENDPOINTS = [
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`,
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${GEMINI_API_KEY}`,
@@ -1245,14 +1245,14 @@
     ];
 
     // BLYNK CONFIG
-    const BLYNK_TOKEN = "MdW2PlZxE7HsbWdbuc-nPvv9UNNYLdUK";
+    const BLYNK_TOKEN = "BLYNK_AUTH_TOKEN";
 
     // HIVEMQ CONFIG
-    const MQTT_HOST = "54cdff05161c43fbb84118a33d3813c9.s1.eu.hivemq.cloud";
+    const MQTT_HOST = "MQTT_BROKER_ADDRESS";
     const MQTT_PORT = 8884;
     const MQTT_CLIENT_ID = "WebClient_" + new Date().getTime();
-    const MQTT_USER = "Sensor";
-    const MQTT_PASS = "Mqtt12345";
+    const MQTT_USER = "MQTT_USERNAME";
+    const MQTT_PASS = "MQTT_PASSWORD";
     const MQTT_TOPIC_ROOT = "p2kormawa/sensor/#";
 
     let mqttClient;
@@ -1999,4 +1999,5 @@
     });
 </script>
 </body>
+
 </html>
